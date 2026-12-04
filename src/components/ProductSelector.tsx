@@ -25,6 +25,8 @@ const EMPTY_NEW_PRODUCT: CatalogProduct = {
   gstRate: 18,
 };
 
+const PRESET_GST_RATES = [0, 5, 12, 18, 28];
+
 export const ProductSelector: React.FC<Props> = ({
   catalog,
   items,
@@ -39,6 +41,9 @@ export const ProductSelector: React.FC<Props> = ({
   const [highlightIdx, setHighlightIdx] = useState(0);
   const [showAddForm, setShowAddForm] = useState(false);
   const [newProduct, setNewProduct] = useState<CatalogProduct>(EMPTY_NEW_PRODUCT);
+  const [newRateInput, setNewRateInput] = useState('');
+  const [newCustomGst, setNewCustomGst] = useState(false);
+  const [customGstIds, setCustomGstIds] = useState<Record<string, boolean>>({});
   const [formError, setFormError] = useState('');
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -95,27 +100,33 @@ export const ProductSelector: React.FC<Props> = ({
 
   const handleCreateProduct = (e: React.FormEvent) => {
     e.preventDefault();
-    const pid = newProduct.productId.trim();
+    const rawPid = newProduct.productId.trim();
     const pname = newProduct.name.trim();
-    if (!pid || !pname) {
-      setFormError('Product ID and Product Name are required.');
+    if (!pname) {
+      setFormError('Product Name is required.');
       return;
     }
-    if (catalog.some((p) => p.productId.toLowerCase() === pid.toLowerCase())) {
-      setFormError(`Product ID "${pid}" already exists.`);
+    if (rawPid && catalog.some((p) => p.productId.toLowerCase() === rawPid.toLowerCase())) {
+      setFormError(`Product ID "${rawPid}" already exists.`);
       return;
     }
+
+    const pid = rawPid || `PRD-${Date.now().toString().slice(-5)}`;
+    const parsedRate = parseFloat(newRateInput);
 
     const created: CatalogProduct = {
       ...newProduct,
       productId: pid,
       name: pname,
-      model: newProduct.model?.trim() || pid,
+      model: newProduct.model?.trim() || rawPid || '',
+      rate: Number.isFinite(parsedRate) && parsedRate >= 0 ? parsedRate : 0,
     };
 
     onAddCatalogProduct(created);
     onSelectProduct(created);
     setNewProduct(EMPTY_NEW_PRODUCT);
+    setNewRateInput('');
+    setNewCustomGst(false);
     setFormError('');
     setShowAddForm(false);
   };
@@ -153,7 +164,9 @@ export const ProductSelector: React.FC<Props> = ({
           )}
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[11px] text-slate-600 mb-0.5">Product ID *</label>
+              <label className="block text-[11px] text-slate-600 mb-0.5">
+                Product ID (Optional)
+              </label>
               <input
                 type="text"
                 placeholder="e.g. ZE-10T"
@@ -230,28 +243,59 @@ export const ProductSelector: React.FC<Props> = ({
                 type="number"
                 min={0}
                 step="0.01"
-                value={newProduct.rate}
-                onChange={(e) =>
-                  setNewProduct((p) => ({ ...p, rate: parseFloat(e.target.value) || 0 }))
-                }
+                placeholder="0"
+                value={newRateInput}
+                onChange={(e) => setNewRateInput(e.target.value)}
                 className="w-full px-2 py-1.5 border border-slate-300 rounded text-xs bg-white"
               />
             </div>
             <div>
               <label className="block text-[11px] text-slate-600 mb-0.5">GST %</label>
-              <select
-                value={newProduct.gstRate}
-                onChange={(e) =>
-                  setNewProduct((p) => ({ ...p, gstRate: parseFloat(e.target.value) || 0 }))
-                }
-                className="w-full px-2 py-1.5 border border-slate-300 rounded text-xs bg-white"
-              >
-                <option value={0}>0%</option>
-                <option value={5}>5%</option>
-                <option value={12}>12%</option>
-                <option value={18}>18%</option>
-                <option value={28}>28%</option>
-              </select>
+              <div className="flex gap-1.5">
+                <select
+                  value={
+                    newCustomGst || !PRESET_GST_RATES.includes(newProduct.gstRate)
+                      ? 'custom'
+                      : String(newProduct.gstRate)
+                  }
+                  onChange={(e) => {
+                    if (e.target.value === 'custom') {
+                      setNewCustomGst(true);
+                    } else {
+                      setNewCustomGst(false);
+                      setNewProduct((p) => ({
+                        ...p,
+                        gstRate: parseFloat(e.target.value) || 0,
+                      }));
+                    }
+                  }}
+                  className="w-full px-2 py-1.5 border border-slate-300 rounded text-xs bg-white"
+                >
+                  <option value="0">0%</option>
+                  <option value="5">5%</option>
+                  <option value="12">12%</option>
+                  <option value="18">18%</option>
+                  <option value="28">28%</option>
+                  <option value="custom">Custom %</option>
+                </select>
+                {(newCustomGst || !PRESET_GST_RATES.includes(newProduct.gstRate)) && (
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    placeholder="%"
+                    value={newProduct.gstRate === 0 ? '' : newProduct.gstRate}
+                    onChange={(e) =>
+                      setNewProduct((p) => ({
+                        ...p,
+                        gstRate: Math.max(0, parseFloat(e.target.value) || 0),
+                      }))
+                    }
+                    className="w-20 px-2 py-1.5 border border-slate-300 rounded text-xs bg-white"
+                  />
+                )}
+              </div>
             </div>
           </div>
           <button
@@ -415,28 +459,65 @@ export const ProductSelector: React.FC<Props> = ({
                   type="number"
                   min={0}
                   step="0.01"
-                  value={item.rate}
-                  onChange={(e) =>
-                    onUpdateItem(item.id, { rate: parseFloat(e.target.value) || 0 })
-                  }
+                  placeholder="0"
+                  value={item.rate === 0 ? '' : item.rate}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onUpdateItem(item.id, {
+                      rate: val === '' ? 0 : Math.max(0, parseFloat(val) || 0),
+                    });
+                  }}
                   className="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white"
                 />
               </div>
               <div>
                 <label className="block text-[10px] text-slate-500 mb-0.5">GST %</label>
-                <select
-                  value={item.gstRate}
-                  onChange={(e) =>
-                    onUpdateItem(item.id, { gstRate: parseFloat(e.target.value) || 0 })
-                  }
-                  className="w-full px-1.5 py-1 border border-slate-300 rounded text-xs bg-white"
-                >
-                  <option value={0}>0%</option>
-                  <option value={5}>5%</option>
-                  <option value={12}>12%</option>
-                  <option value={18}>18%</option>
-                  <option value={28}>28%</option>
-                </select>
+                <div className="flex gap-1">
+                  <select
+                    value={
+                      customGstIds[item.id] || !PRESET_GST_RATES.includes(item.gstRate)
+                        ? 'custom'
+                        : String(item.gstRate)
+                    }
+                    onChange={(e) => {
+                      if (e.target.value === 'custom') {
+                        setCustomGstIds((prev) => ({ ...prev, [item.id]: true }));
+                      } else {
+                        setCustomGstIds((prev) => ({ ...prev, [item.id]: false }));
+                        onUpdateItem(item.id, {
+                          gstRate: parseFloat(e.target.value) || 0,
+                        });
+                      }
+                    }}
+                    className="w-full px-1.5 py-1 border border-slate-300 rounded text-xs bg-white"
+                  >
+                    <option value="0">0%</option>
+                    <option value="5">5%</option>
+                    <option value="12">12%</option>
+                    <option value="18">18%</option>
+                    <option value="28">28%</option>
+                    <option value="custom">Custom %</option>
+                  </select>
+                  {(customGstIds[item.id] || !PRESET_GST_RATES.includes(item.gstRate)) && (
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      placeholder="%"
+                      value={item.gstRate === 0 ? '' : item.gstRate}
+                      onChange={(e) =>
+                        onUpdateItem(item.id, {
+                          gstRate:
+                            e.target.value === ''
+                              ? 0
+                              : Math.max(0, parseFloat(e.target.value) || 0),
+                        })
+                      }
+                      className="w-16 px-1.5 py-1 border border-slate-300 rounded text-xs bg-white"
+                    />
+                  )}
+                </div>
               </div>
             </div>
 
