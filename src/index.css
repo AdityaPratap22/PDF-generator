@@ -1,9 +1,5 @@
 @import "tailwindcss";
 
-.pdf-sheet .text-\[\#111827\] {
-  font-weight: 700;
-}
-
 @page {
   size: A4 portrait;
   margin: 0mm !important;
