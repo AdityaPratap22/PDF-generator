@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CatalogProduct, DocumentData, DocumentType } from './types/document';
-import { PRESETS } from './data/presets';
+import { DEFAULT_LOGO_SVG, PRESETS } from './data/presets';
 import { loadProductCatalog, saveProductCatalog } from './data/products';
 import { computeDocumentTotals } from './utils/indianFormat';
 import { DocumentEditor } from './components/DocumentEditor';
@@ -62,6 +62,11 @@ export function App() {
   useEffect(() => {
     document.title = getExportTitle();
   }, [currentDoc.billTo.name, activeCategoryLabel]);
+
+  useEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (icon) icon.href = DEFAULT_LOGO_SVG;
+  }, []);
 
   const handleDocChange = (next: DocumentData) => {
     setDocsByType((prev) => ({ ...prev, [activeType]: next }));
