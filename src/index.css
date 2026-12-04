@@ -27,8 +27,13 @@
     print-color-adjust: exact !important;
   }
 
-  .no-print {
+  .no-print,
+  body > *:not(#root),
+  [class*="netlify" i],
+  [id*="netlify" i],
+  iframe {
     display: none !important;
+    visibility: hidden !important;
   }
 
   main {
