@@ -39,6 +39,25 @@ export const INDIAN_STATES: Array<{ code: string; name: string }> = [
   { code: '38', name: 'Ladakh' },
 ];
 
+export function formatTodayDDMMYYYY(offsetDays = 0): string {
+  const d = new Date();
+  if (offsetDays !== 0) d.setDate(d.getDate() + offsetDays);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+export function formatTodayDDMMMYYYY(offsetDays = 0): string {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const d = new Date();
+  if (offsetDays !== 0) d.setDate(d.getDate() + offsetDays);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mmm = months[d.getMonth()];
+  const yyyy = d.getFullYear();
+  return `${dd} ${mmm} ${yyyy}`;
+}
+
 export function formatIndianNumber(value: number, decimals = 2): string {
   const fixed = (Number.isFinite(value) ? value : 0).toFixed(decimals);
   const [intPart, decPart] = fixed.split('.');

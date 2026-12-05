@@ -48,6 +48,14 @@ export function App() {
     });
   };
 
+  const handleUpdateCatalogProduct = (originalProductId: string, updated: CatalogProduct) => {
+    setCatalog((prev) => {
+      const next = prev.map((p) => (p.productId === originalProductId ? updated : p));
+      saveProductCatalog(next);
+      return next;
+    });
+  };
+
   const currentDoc = docsByType[activeType];
   const totals = useMemo(() => computeDocumentTotals(currentDoc), [currentDoc]);
 
@@ -137,6 +145,7 @@ export function App() {
             totals={totals}
             catalog={catalog}
             onAddCatalogProduct={handleAddCatalogProduct}
+            onUpdateCatalogProduct={handleUpdateCatalogProduct}
             onChange={handleDocChange}
             onResetPreset={handleResetPreset}
             onPrint={handlePrint}

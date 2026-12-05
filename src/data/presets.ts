@@ -1,4 +1,5 @@
 import type { DocumentData, DocumentType } from '../types/document';
+import { formatTodayDDMMMYYYY, formatTodayDDMMYYYY } from '../utils/indianFormat';
 import logoUrl from '../assets/logo.png';
 
 export const DEFAULT_LOGO_SVG = logoUrl;
@@ -83,10 +84,10 @@ export const PRESETS: Record<DocumentType, DocumentData> = {
     sameAsBillTo: true,
     customerDisplayMode: 'bill_and_ship',
     docNumber: 'INV-2026-27/074',
-    date: '23/07/2026',
+    date: formatTodayDDMMYYYY(),
     validTill: '',
     terms: 'Due on Receipt',
-    dueDate: '23/07/2026',
+    dueDate: formatTodayDDMMYYYY(),
     refNumber: '',
     refDate: '',
     challanType: 'Others',
@@ -133,7 +134,7 @@ export const PRESETS: Record<DocumentType, DocumentData> = {
     sameAsBillTo: true,
     customerDisplayMode: 'bill_and_ship',
     docNumber: 'DC-0029',
-    date: '17/11/2026',
+    date: formatTodayDDMMYYYY(),
     validTill: '',
     terms: '',
     dueDate: '',
@@ -183,7 +184,7 @@ export const PRESETS: Record<DocumentType, DocumentData> = {
     sameAsBillTo: true,
     customerDisplayMode: 'bill_and_ship',
     docNumber: 'PI-0013',
-    date: '27/11/2026',
+    date: formatTodayDDMMYYYY(),
     validTill: '',
     terms: '',
     dueDate: '',
@@ -237,8 +238,8 @@ export const PRESETS: Record<DocumentType, DocumentData> = {
     sameAsBillTo: true,
     customerDisplayMode: 'bill_and_ship',
     docNumber: 'QT-0001',
-    date: '01 Dec 2026',
-    validTill: '15 Dec 2026',
+    date: formatTodayDDMMMYYYY(),
+    validTill: formatTodayDDMMMYYYY(14),
     terms: '',
     dueDate: '',
     refNumber: '',
@@ -290,7 +291,7 @@ export const PRESETS: Record<DocumentType, DocumentData> = {
     sameAsBillTo: true,
     customerDisplayMode: 'bill_and_ship',
     docNumber: 'SO-0049',
-    date: '23/10/2026',
+    date: formatTodayDDMMYYYY(),
     validTill: '',
     terms: '',
     dueDate: '',

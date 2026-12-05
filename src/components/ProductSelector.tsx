@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Plus, Search, Trash2, X } from 'lucide-react';
+import { ChevronDown, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import type { CatalogProduct, LineItem } from '../types/document';
 import { formatINR } from '../utils/indianFormat';
 
@@ -8,6 +8,7 @@ interface Props {
   items: LineItem[];
   showQuotationFields: boolean;
   onAddCatalogProduct: (product: CatalogProduct) => void;
+  onUpdateCatalogProduct: (originalProductId: string, updated: CatalogProduct) => void;
   onSelectProduct: (product: CatalogProduct) => void;
   onUpdateItem: (id: string, patch: Partial<LineItem>) => void;
   onRemoveItem: (id: string) => void;
@@ -32,6 +33,7 @@ export const ProductSelector: React.FC<Props> = ({
   items,
   showQuotationFields,
   onAddCatalogProduct,
+  onUpdateCatalogProduct,
   onSelectProduct,
   onUpdateItem,
   onRemoveItem,
@@ -40,6 +42,8 @@ export const ProductSelector: React.FC<Props> = ({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightIdx, setHighlightIdx] = useState(0);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingCatalogId, setEditingCatalogId] = useState<string | null>(null);
+  const [editingItemIds, setEditingItemIds] = useState<Record<string, boolean>>({});
   const [newProduct, setNewProduct] = useState<CatalogProduct>(EMPTY_NEW_PRODUCT);
   const [newRateInput, setNewRateInput] = useState('');
   const [newCustomGst, setNewCustomGst] = useState(false);
@@ -98,6 +102,17 @@ export const ProductSelector: React.FC<Props> = ({
     }
   };
 
+  const startEditCatalogProduct = (product: CatalogProduct, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingCatalogId(product.productId);
+    setNewProduct({ ...product });
+    setNewRateInput(product.rate ? String(product.rate) : '');
+    setNewCustomGst(!PRESET_GST_RATES.includes(product.gstRate));
+    setFormError('');
+    setShowAddForm(true);
+    setDropdownOpen(false);
+  };
+
   const handleCreateProduct = (e: React.FormEvent) => {
     e.preventDefault();
     const rawPid = newProduct.productId.trim();
@@ -106,15 +121,22 @@ export const ProductSelector: React.FC<Props> = ({
       setFormError('Product Name is required.');
       return;
     }
-    if (rawPid && catalog.some((p) => p.productId.toLowerCase() === rawPid.toLowerCase())) {
+    if (
+      rawPid &&
+      catalog.some(
+        (p) =>
+          p.productId.toLowerCase() === rawPid.toLowerCase() &&
+          p.productId !== editingCatalogId
+      )
+    ) {
       setFormError(`Product ID "${rawPid}" already exists.`);
       return;
     }
 
-    const pid = rawPid || `PRD-${Date.now().toString().slice(-5)}`;
+    const pid = rawPid || editingCatalogId || `PRD-${Date.now().toString().slice(-5)}`;
     const parsedRate = parseFloat(newRateInput);
 
-    const created: CatalogProduct = {
+    const saved: CatalogProduct = {
       ...newProduct,
       productId: pid,
       name: pname,
@@ -122,8 +144,14 @@ export const ProductSelector: React.FC<Props> = ({
       rate: Number.isFinite(parsedRate) && parsedRate >= 0 ? parsedRate : 0,
     };
 
-    onAddCatalogProduct(created);
-    onSelectProduct(created);
+    if (editingCatalogId) {
+      onUpdateCatalogProduct(editingCatalogId, saved);
+    } else {
+      onAddCatalogProduct(saved);
+      onSelectProduct(saved);
+    }
+
+    setEditingCatalogId(null);
     setNewProduct(EMPTY_NEW_PRODUCT);
     setNewRateInput('');
     setNewCustomGst(false);
@@ -140,6 +168,12 @@ export const ProductSelector: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => {
+            if (showAddForm) {
+              setEditingCatalogId(null);
+              setNewProduct(EMPTY_NEW_PRODUCT);
+              setNewRateInput('');
+              setNewCustomGst(false);
+            }
             setShowAddForm((prev) => !prev);
             setFormError('');
           }}
@@ -150,13 +184,15 @@ export const ProductSelector: React.FC<Props> = ({
         </button>
       </div>
 
-      {/* Add New Product Form */}
+      {/* Add / Edit Product Form */}
       {showAddForm && (
         <form
           onSubmit={handleCreateProduct}
           className="border border-slate-200 rounded-md p-3 bg-slate-50 space-y-2.5"
         >
-          <div className="text-xs font-semibold text-slate-700">New Product Details</div>
+          <div className="text-xs font-semibold text-slate-700">
+            {editingCatalogId ? `Edit Product (${editingCatalogId})` : 'New Product Details'}
+          </div>
           {formError && (
             <div className="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded px-2 py-1">
               {formError}
@@ -302,7 +338,7 @@ export const ProductSelector: React.FC<Props> = ({
             type="submit"
             className="w-full py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition"
           >
-            Save &amp; Add to Document
+            {editingCatalogId ? 'Save Changes' : 'Save & Add to Document'}
           </button>
         </form>
       )}
@@ -361,12 +397,19 @@ export const ProductSelector: React.FC<Props> = ({
               </div>
             ) : (
               filteredCatalog.map((p, idx) => (
-                <button
+                <div
                   key={p.productId}
-                  type="button"
                   onMouseEnter={() => setHighlightIdx(idx)}
                   onClick={() => handlePickProduct(p)}
-                  className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition ${
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handlePickProduct(p);
+                    }
+                  }}
+                  className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition ${
                     idx === highlightIdx ? 'bg-blue-50' : 'hover:bg-slate-50'
                   }`}
                 >
@@ -383,10 +426,20 @@ export const ProductSelector: React.FC<Props> = ({
                       {p.category ? `${p.category} • ` : ''}HSN: {p.hsnSac} • GST: {p.gstRate}%
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-slate-800 shrink-0">
-                    {formatINR(p.rate)}
-                  </span>
-                </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-semibold text-slate-800">
+                      {formatINR(p.rate)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => startEditCatalogProduct(p, e)}
+                      className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-100/70 transition"
+                      title="Edit catalog product"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
               ))
             )}
           </div>
@@ -421,10 +474,27 @@ export const ProductSelector: React.FC<Props> = ({
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs font-semibold text-slate-800">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-xs font-semibold text-slate-800 mr-1">
                     {formatINR((item.qty || 0) * (item.rate || 0))}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingItemIds((prev) => ({
+                        ...prev,
+                        [item.id]: !prev[item.id],
+                      }))
+                    }
+                    className={`p-0.5 rounded transition ${
+                      editingItemIds[item.id]
+                        ? 'text-blue-600 bg-blue-100'
+                        : 'text-slate-400 hover:text-blue-600'
+                    }`}
+                    title="Edit product details"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => onRemoveItem(item.id)}
@@ -435,6 +505,53 @@ export const ProductSelector: React.FC<Props> = ({
                   </button>
                 </div>
               </div>
+
+              {editingItemIds[item.id] && (
+                <div className="grid grid-cols-2 gap-2 pt-1 pb-1 border-b border-slate-200">
+                  <div className="col-span-2">
+                    <label className="block text-[10px] text-slate-500 mb-0.5">
+                      Product Name
+                    </label>
+                    <input
+                      type="text"
+                      value={item.name}
+                      onChange={(e) => onUpdateItem(item.id, { name: e.target.value })}
+                      className="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block text-[10px] text-slate-500 mb-0.5">
+                      Description
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={item.description}
+                      onChange={(e) =>
+                        onUpdateItem(item.id, { description: e.target.value })
+                      }
+                      className="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-0.5">HSN/SAC</label>
+                    <input
+                      type="text"
+                      value={item.hsnSac}
+                      onChange={(e) => onUpdateItem(item.id, { hsnSac: e.target.value })}
+                      className="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-0.5">Unit</label>
+                    <input
+                      type="text"
+                      value={item.unit}
+                      onChange={(e) => onUpdateItem(item.id, { unit: e.target.value })}
+                      className="w-full px-2 py-1 border border-slate-300 rounded text-xs bg-white"
+                    />
+                  </div>
+                </div>
+              )}
 
             <div className="grid grid-cols-3 gap-2">
               <div>

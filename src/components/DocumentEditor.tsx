@@ -25,6 +25,7 @@ interface Props {
   totals: ComputedTotals;
   catalog: CatalogProduct[];
   onAddCatalogProduct: (product: CatalogProduct) => void;
+  onUpdateCatalogProduct: (originalProductId: string, updated: CatalogProduct) => void;
   onChange: (next: DocumentData) => void;
   onResetPreset: () => void;
   onPrint: () => void;
@@ -37,6 +38,7 @@ export const DocumentEditor: React.FC<Props> = ({
   totals,
   catalog,
   onAddCatalogProduct,
+  onUpdateCatalogProduct,
   onChange,
   onResetPreset,
   onPrint,
@@ -789,6 +791,7 @@ export const DocumentEditor: React.FC<Props> = ({
           items={doc.items}
           showQuotationFields={doc.type === 'quotation'}
           onAddCatalogProduct={onAddCatalogProduct}
+          onUpdateCatalogProduct={onUpdateCatalogProduct}
           onSelectProduct={handleSelectProduct}
           onUpdateItem={updateItem}
           onRemoveItem={removeItem}
