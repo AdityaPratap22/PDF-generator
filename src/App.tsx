@@ -87,6 +87,33 @@ export function App() {
     }));
   };
 
+  const handleConvertTo = (targetType: DocumentType) => {
+    if (targetType === activeType) return;
+    const baseTarget = structuredClone(PRESETS[targetType]);
+    const converted: DocumentData = {
+      ...baseTarget,
+      seller: structuredClone(currentDoc.seller),
+      billTo: structuredClone(currentDoc.billTo),
+      shipTo: structuredClone(currentDoc.shipTo),
+      sameAsBillTo: currentDoc.sameAsBillTo,
+      customerDisplayMode: currentDoc.customerDisplayMode,
+      placeOfSupply: currentDoc.placeOfSupply,
+      placeOfSupplyCode: currentDoc.placeOfSupplyCode,
+      taxMode: currentDoc.taxMode,
+      discount: currentDoc.discount,
+      items: structuredClone(currentDoc.items),
+      bankDetails: structuredClone(currentDoc.bankDetails),
+      refNumber: currentDoc.refNumber || baseTarget.refNumber,
+      refDate: currentDoc.refDate || baseTarget.refDate,
+    };
+
+    setDocsByType((prev) => ({
+      ...prev,
+      [targetType]: converted,
+    }));
+    setActiveType(targetType);
+  };
+
   const handlePrint = () => {
     document.title = getExportTitle();
     window.print();
@@ -148,6 +175,7 @@ export function App() {
             onUpdateCatalogProduct={handleUpdateCatalogProduct}
             onChange={handleDocChange}
             onResetPreset={handleResetPreset}
+            onConvertTo={handleConvertTo}
             onPrint={handlePrint}
             showPreview={showPreview}
             onTogglePreview={() => setShowPreview((v) => !v)}

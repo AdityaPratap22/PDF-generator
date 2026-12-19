@@ -4,6 +4,15 @@ import logoUrl from '../assets/logo.png';
 
 export const DEFAULT_LOGO_SVG = logoUrl;
 
+export const DELIVERY_CHALLAN_DEMO_TERMS =
+  '1. Purpose & Ownership: The goods dispatched under this challan are strictly for Demonstration purposes only and are NOT FOR SALE. Ownership of the goods shall remain solely with Zohan Enterprises.\n2. Return Timeline: The demonstration unit must be returned in its original working condition and packaging.\n3. Damage & Liability: The consignee (receiver) shall be fully responsible for the safe custody of the goods. Any physical damage, theft, or loss while in the consignee\'s possession will be billed to the consignee at the full declared value.\n4. Conversion to Sale: In case the consignee decides to retain or purchase the unit, a formal Purchase Order must be issued, against which a valid GST Tax Invoice will be raised.\nShipping Charges : As Per Actual\nGST: As Per Government Norms.\nNote: Sold Material Not Be Taken Back.';
+
+export function buildChallanPoTerms(poNumber = '072627BO0675', dateStr = '29/10/2026'): string {
+  const cleanPo = poNumber.trim() || '________';
+  const cleanDate = dateStr.trim() || '________';
+  return `This delivery is made against Purchase Order No. ${cleanPo} dated ${cleanDate}.\nThe material dispatched under this Delivery Challan is part of the total quantity ordered under the above-mentioned Purchase Order.\nThis is a partial delivery. The balance quantity shall be supplied separately as per the mutually agreed delivery schedule.\nThis Delivery Challan is issued for material movement purposes only and shall not be treated as a Tax Invoice.\nThe recipient is requested to verify the material quantity and condition at the time of delivery.\nShipping Charges : As Per Actual\nGST: As Per Government Norms.`;
+}
+
 export interface OfficeBranch {
   id: string;
   label: string;
@@ -154,8 +163,7 @@ export const PRESETS: Record<DocumentType, DocumentData> = {
       accountNo: '197205000337',
       ifsc: 'ICIC0001972',
     },
-    termsAndConditions:
-      'This delivery is made against Purchase Order No. 072627BO0675 dated 29/10/2026.\nThe material dispatched under this Delivery Challan is part of the total quantity ordered under the above-mentioned Purchase Order.\nThis is a partial delivery. The balance quantity shall be supplied separately as per the mutually agreed delivery schedule.\nThis Delivery Challan is issued for material movement purposes only and shall not be treated as a Tax Invoice.\nThe recipient is requested to verify the material quantity and condition at the time of delivery.\nShipping Charges : As Per Actual\nGST: As Per Government Norms.',
+    termsAndConditions: DELIVERY_CHALLAN_DEMO_TERMS,
     showTotalInWords: true,
     showSignature: true,
   },

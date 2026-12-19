@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowRightLeft,
   Upload,
   RotateCcw,
   ExternalLink,
@@ -13,11 +14,16 @@ import type {
   CatalogProduct,
   CustomerDisplayMode,
   DocumentData,
+  DocumentType,
   LineItem,
 } from '../types/document';
 import { type ComputedTotals, INDIAN_STATES, formatINR } from '../utils/indianFormat';
 import { GST_SEARCH_URL, parseGstPortalText } from '../utils/gstParser';
-import { OFFICE_BRANCHES } from '../data/presets';
+import {
+  DELIVERY_CHALLAN_DEMO_TERMS,
+  OFFICE_BRANCHES,
+  buildChallanPoTerms,
+} from '../data/presets';
 import { ProductSelector } from './ProductSelector';
 
 interface Props {
@@ -28,6 +34,7 @@ interface Props {
   onUpdateCatalogProduct: (originalProductId: string, updated: CatalogProduct) => void;
   onChange: (next: DocumentData) => void;
   onResetPreset: () => void;
+  onConvertTo: (targetType: DocumentType) => void;
   onPrint: () => void;
   showPreview: boolean;
   onTogglePreview: () => void;
@@ -41,6 +48,7 @@ export const DocumentEditor: React.FC<Props> = ({
   onUpdateCatalogProduct,
   onChange,
   onResetPreset,
+  onConvertTo,
   onPrint,
   showPreview,
   onTogglePreview,
@@ -212,24 +220,55 @@ export const DocumentEditor: React.FC<Props> = ({
       ? 'Sales Order'
       : 'Tax Invoice';
 
+  const CONVERT_TARGETS: Array<{ type: DocumentType; label: string }> = [
+    { type: 'tax_invoice', label: 'Tax Invoice' },
+    { type: 'delivery_challan', label: 'Delivery Challan' },
+    { type: 'proforma_invoice', label: 'Proforma Invoice' },
+    { type: 'quotation', label: 'Quotation' },
+    { type: 'sales_order', label: 'Sales Order' },
+  ];
+
+  const isPoChallanTerms = /^This delivery is made against Purchase Order No\./im.test(
+    doc.termsAndConditions
+  );
+
   return (
     <div className="space-y-5">
       {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">{docTitle}</h2>
-          <p className="text-xs text-slate-500">
-            Select a branch, paste customer GST details, pick products, and save your A4 PDF.
-          </p>
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">{docTitle}</h2>
+            <p className="text-xs text-slate-500">
+              Select a branch, paste customer GST details, pick products, and save your A4 PDF.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onResetPreset}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 shadow-2xs transition"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Load Sample Data
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onResetPreset}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 shadow-2xs transition"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Load Sample Data
-        </button>
+
+        <div className="flex flex-wrap items-center gap-1.5 bg-white border border-slate-200/90 rounded-xl px-3 py-2 shadow-2xs">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 mr-1">
+            <ArrowRightLeft className="w-3.5 h-3.5" />
+            Convert to:
+          </span>
+          {CONVERT_TARGETS.filter((t) => t.type !== doc.type).map((t) => (
+            <button
+              key={t.type}
+              type="button"
+              onClick={() => onConvertTo(t.type)}
+              className="px-2.5 py-1 rounded-md text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-600 hover:text-white border border-blue-200/80 transition"
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Card 1: Main Document & Customer Details */}
@@ -646,11 +685,32 @@ export const DocumentEditor: React.FC<Props> = ({
         {/* Terms & Conditions + Notes */}
         <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Terms &amp; Conditions
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <label className="block text-xs font-medium text-slate-700">
+                Terms &amp; Conditions
+              </label>
+              {doc.type === 'delivery_challan' && (
+                <select
+                  value={isPoChallanTerms ? 'po' : 'demo'}
+                  onChange={(e) => {
+                    const mode = e.target.value;
+                    onChange({
+                      ...doc,
+                      termsAndConditions:
+                        mode === 'po'
+                          ? buildChallanPoTerms(doc.refNumber, doc.refDate || doc.date)
+                          : DELIVERY_CHALLAN_DEMO_TERMS,
+                    });
+                  }}
+                  className="px-2 py-1 border border-slate-300 rounded-md text-[11px] font-medium bg-white text-slate-700"
+                >
+                  <option value="demo">1. Demo / Sample Challan (Default)</option>
+                  <option value="po">2. Partial Delivery Against PO</option>
+                </select>
+              )}
+            </div>
             <textarea
-              rows={3}
+              rows={5}
               value={doc.termsAndConditions}
               onChange={(e) => onChange({ ...doc, termsAndConditions: e.target.value })}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs"
