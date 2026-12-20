@@ -6,14 +6,21 @@ import {
   FileCheck2,
   ClipboardList,
   ShoppingBag,
+  FolderClock,
   Eye,
   X,
 } from 'lucide-react';
 import type { CatalogProduct, DocumentData, DocumentType } from './types/document';
 import { DEFAULT_LOGO_SVG, PRESETS } from './data/presets';
 import { loadProductCatalog, saveProductCatalog } from './data/products';
+import {
+  type SavedDocumentEntry,
+  loadSavedDocs,
+  persistSavedDocs,
+} from './data/savedDocs';
 import { computeDocumentTotals } from './utils/indianFormat';
 import { DocumentEditor } from './components/DocumentEditor';
+import { SavedDocsModal } from './components/SavedDocsModal';
 import { TaxInvoiceTemplate } from './components/templates/TaxInvoiceTemplate';
 import { DeliveryChallanTemplate } from './components/templates/DeliveryChallanTemplate';
 import { ProformaInvoiceTemplate } from './components/templates/ProformaInvoiceTemplate';
@@ -38,6 +45,9 @@ export function App() {
   }));
   const [activeType, setActiveType] = useState<DocumentType>('tax_invoice');
   const [showPreview, setShowPreview] = useState(false);
+  const [showSavedModal, setShowSavedModal] = useState(false);
+  const [savedNotice, setSavedNotice] = useState('');
+  const [savedDocs, setSavedDocs] = useState<SavedDocumentEntry[]>(() => loadSavedDocs());
   const [catalog, setCatalog] = useState<CatalogProduct[]>(() => loadProductCatalog());
 
   const handleAddCatalogProduct = (product: CatalogProduct) => {
@@ -87,24 +97,59 @@ export function App() {
     }));
   };
 
-  const handleConvertTo = (targetType: DocumentType) => {
-    if (targetType === activeType) return;
+  const saveDocumentSnapshot = (docToSave: DocumentData, totalAmount: number) => {
+    const entry: SavedDocumentEntry = {
+      id: `${docToSave.type}-${Date.now()}`,
+      savedAt: new Date().toISOString(),
+      grandTotal: totalAmount,
+      doc: structuredClone(docToSave),
+    };
+    setSavedDocs((prev) => {
+      const filtered = prev.filter(
+        (e) =>
+          !(
+            e.doc.type === docToSave.type &&
+            e.doc.docNumber === docToSave.docNumber &&
+            (e.doc.billTo.name || '').trim() === (docToSave.billTo.name || '').trim()
+          )
+      );
+      const next = [entry, ...filtered].slice(0, 100);
+      persistSavedDocs(next);
+      return next;
+    });
+  };
+
+  const handleSaveManual = () => {
+    saveDocumentSnapshot(currentDoc, totals.grandTotal);
+    setSavedNotice('Saved');
+    window.setTimeout(() => setSavedNotice(''), 2200);
+  };
+
+  const handleOpenSavedDoc = (savedDoc: DocumentData) => {
+    setDocsByType((prev) => ({
+      ...prev,
+      [savedDoc.type]: structuredClone(savedDoc),
+    }));
+    setActiveType(savedDoc.type);
+  };
+
+  const handleConvertSavedDoc = (sourceDoc: DocumentData, targetType: DocumentType) => {
     const baseTarget = structuredClone(PRESETS[targetType]);
     const converted: DocumentData = {
       ...baseTarget,
-      seller: structuredClone(currentDoc.seller),
-      billTo: structuredClone(currentDoc.billTo),
-      shipTo: structuredClone(currentDoc.shipTo),
-      sameAsBillTo: currentDoc.sameAsBillTo,
-      customerDisplayMode: currentDoc.customerDisplayMode,
-      placeOfSupply: currentDoc.placeOfSupply,
-      placeOfSupplyCode: currentDoc.placeOfSupplyCode,
-      taxMode: currentDoc.taxMode,
-      discount: currentDoc.discount,
-      items: structuredClone(currentDoc.items),
-      bankDetails: structuredClone(currentDoc.bankDetails),
-      refNumber: currentDoc.refNumber || baseTarget.refNumber,
-      refDate: currentDoc.refDate || baseTarget.refDate,
+      seller: structuredClone(sourceDoc.seller),
+      billTo: structuredClone(sourceDoc.billTo),
+      shipTo: structuredClone(sourceDoc.shipTo),
+      sameAsBillTo: sourceDoc.sameAsBillTo,
+      customerDisplayMode: sourceDoc.customerDisplayMode,
+      placeOfSupply: sourceDoc.placeOfSupply,
+      placeOfSupplyCode: sourceDoc.placeOfSupplyCode,
+      taxMode: sourceDoc.taxMode,
+      discount: sourceDoc.discount,
+      items: structuredClone(sourceDoc.items),
+      bankDetails: structuredClone(sourceDoc.bankDetails),
+      refNumber: sourceDoc.refNumber || baseTarget.refNumber,
+      refDate: sourceDoc.refDate || baseTarget.refDate,
     };
 
     setDocsByType((prev) => ({
@@ -114,7 +159,18 @@ export function App() {
     setActiveType(targetType);
   };
 
+  const handleDeleteSavedEntry = (id: string) => {
+    setSavedDocs((prev) => {
+      const next = prev.filter((e) => e.id !== id);
+      persistSavedDocs(next);
+      return next;
+    });
+  };
+
   const handlePrint = () => {
+    if (currentDoc.billTo.name.trim() || currentDoc.items.length > 0) {
+      saveDocumentSnapshot(currentDoc, totals.grandTotal);
+    }
     document.title = getExportTitle();
     window.print();
   };
@@ -154,6 +210,15 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => setShowSavedModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-600 text-xs font-medium text-slate-100 hover:bg-slate-800 transition shrink-0"
+            >
+              <FolderClock className="w-3.5 h-3.5" />
+              Saved ({savedDocs.length})
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowPreview((v) => !v)}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-600 text-xs font-medium text-slate-200 hover:bg-slate-800 transition shrink-0"
             >
@@ -175,7 +240,8 @@ export function App() {
             onUpdateCatalogProduct={handleUpdateCatalogProduct}
             onChange={handleDocChange}
             onResetPreset={handleResetPreset}
-            onConvertTo={handleConvertTo}
+            onSaveDoc={handleSaveManual}
+            savedNotice={savedNotice}
             onPrint={handlePrint}
             showPreview={showPreview}
             onTogglePreview={() => setShowPreview((v) => !v)}
@@ -233,6 +299,15 @@ export function App() {
           </div>
         </section>
       </main>
+
+      <SavedDocsModal
+        open={showSavedModal}
+        entries={savedDocs}
+        onClose={() => setShowSavedModal(false)}
+        onOpenDoc={handleOpenSavedDoc}
+        onConvertDoc={handleConvertSavedDoc}
+        onDeleteEntry={handleDeleteSavedEntry}
+      />
     </div>
   );
 }
